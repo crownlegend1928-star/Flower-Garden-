@@ -1,12 +1,11 @@
-
 name: Build Flower Garden APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - '**.zip'
-      - '.github/workflows/build.yml'
+      - 'Flower_Garden_Android_GitHub_WITH_LOGO.zip'
+      - '.github/workflows/**'
 
 jobs:
   build:
@@ -18,11 +17,13 @@ jobs:
 
       - name: Extract ZIP
         run: |
-          ZIP_FILE=$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)
-          if [ -n "$ZIP_FILE" ]; then
-            mkdir -p /tmp/flower-project
-            unzip -oq "$ZIP_FILE" -d /tmp/flower-project
-            cp -a /tmp/flower-project/. .
+          rm -rf /tmp/flower-project flower-src
+          mkdir -p /tmp/flower-project flower-src
+          unzip -oq "Flower_Garden_Android_GitHub_WITH_LOGO.zip" -d /tmp/flower-project
+          if [ "$(find /tmp/flower-project -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ] && [ -d "$(find /tmp/flower-project -mindepth 1 -maxdepth 1)" ]; then
+            mv "$(find /tmp/flower-project -mindepth 1 -maxdepth 1)"/* flower-src/
+          else
+            cp -a /tmp/flower-project/. flower-src/
           fi
 
       - name: Setup Java
@@ -34,15 +35,15 @@ jobs:
       - name: Setup Android
         uses: android-actions/setup-android@v3
 
-      - name: Install SDK
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        working-directory: flower-src
+        run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Flower-Garden-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: flower-src/app/build/outputs/apk/debug/*.apk
