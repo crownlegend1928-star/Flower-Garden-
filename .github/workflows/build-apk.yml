@@ -40,6 +40,9 @@ jobs:
             find "$ZIP_ROOT/app/src/main/res" -maxdepth 1 -type d -name 'mipmap*' -exec cp -rf {} android-build/app/src/main/res/ \;
           fi
 
+          # Hindari bentrok adaptive icon XML dari ZIP jika tidak ada drawable/foreground
+          rm -rf android-build/app/src/main/res/mipmap-anydpi-v26
+
           cat <<'EOF' > android-build/app/src/main/res/values/colors.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -67,7 +70,7 @@ jobs:
           EOF
 
           cat <<'EOF' > android-build/gradle.properties
-          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
           android.useAndroidX=true
           EOF
 
@@ -98,6 +101,10 @@ jobs:
                   release {
                       minifyEnabled false
                   }
+              }
+
+              androidResources {
+                  noCompress += ['html', 'png']
               }
 
               compileOptions {
@@ -203,7 +210,12 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android-build
-        run: ./gradlew --no-daemon assembleDebug --stacktrace
+        run: ./gradlew --no-daemon assembleDebug --stacktrace 2>&1 | tee /tmp/gradle.log
+
+      - name: Print Error Summary on Failure
+        if: failure()
+        run: |
+          grep -n -C 5 -E "FAILURE:|> Task :|Caused by:|error:" /tmp/gradle.log | tail -n 60 || true
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
